@@ -34,6 +34,13 @@
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebSite",
+      "@id": "https://moonskitchen.netlify.app/#website",
+      "name": "Moon's Kitchen",
+      "alternateName": "Moon's Kitchen Amalapuram",
+      "url": "https://moonskitchen.netlify.app/"
+    },
+    {
       "@type": "Bakery",
       "@id": "https://moonskitchen.netlify.app/#bakery",
       "name": "Moon's Kitchen",
@@ -42,12 +49,20 @@
       "image": "https://moonskitchen.netlify.app/assets/images/og-image.jpg",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "BlackBridge Road",
+        "streetAddress": "Black Bridge, Main Rd, Janupalle",
         "addressLocality": "Amalapuram",
         "addressRegion": "Andhra Pradesh",
         "postalCode": "533201",
         "addressCountry": "IN"
       },
+      "telephone": "+91 79810 52332",
+      "geo": {
+        "@type": "GeoCoordinates",
+        "latitude": 16.5922223,
+        "longitude": 82.0081712
+      },
+      "hasMap": "https://maps.app.goo.gl/hkaJUDvCSkfYHhhf7",
+      "areaServed": "Amalapuram",
       "servesCuisine": ["Cookies", "Brownies", "Cupcakes", "Cakes"],
       "logo": "https://moonskitchen.netlify.app/assets/images/logo.png",
       "sameAs": [
@@ -129,6 +144,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.8 9.8 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8z"/></symbol>
     <symbol id="i-ig" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/></g></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></g></symbol>
     <symbol id="i-leaf" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14"/><path d="M5 19c3-4 6-6 9-8"/></g></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-3.7 3-5.6 4-9.3 2.6 1.7 4 4 3.8 6.6 1-.6 1.7-1.6 2-2.8 1.8 1.6 3.2 3.4 3.2 5.6 0 3.5-2.5 6.1-6.5 6.1z"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></g></symbol>
@@ -812,6 +828,7 @@
           <li><svg><use href="#i-wa"/></svg><a href="#" class="whatsapp-link" data-msg="chat" id="footerPhone">WhatsApp us</a></li>
           <li><svg><use href="#i-ig"/></svg><a href="https://www.instagram.com/moons_kitchen11/" target="_blank" rel="noopener noreferrer">@moons_kitchen11</a></li>
           <li><svg><use href="#i-grid"/></svg><a href="#" class="whatsapp-catalog-link">WhatsApp Catalog</a></li>
+          <li><svg><use href="#i-pin"/></svg><a href="https://maps.app.goo.gl/hkaJUDvCSkfYHhhf7" target="_blank" rel="noopener noreferrer" aria-label="Moon's Kitchen on Google Maps (opens in a new tab)">Black Bridge, Main Rd, Janupalle, Amalapuram 533201</a></li>
         </ul>
         <p class="footer-note">Home kitchen &middot; Baked fresh after you order</p>
       </div>
