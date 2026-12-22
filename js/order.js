@@ -17,8 +17,9 @@
   /* ------------------------------------------------------------
    * Settings — safe to edit
    * ---------------------------------------------------------- */
+  // weight is optional: shown on the size button and in the order
   var BOX_SIZES = [
-    { name: "Mini", picks: 4 },
+    { name: "Mini", picks: 4, weight: "250 g" },
     { name: "Classic", picks: 6 },
     { name: "Party", picks: 12 }
   ];
@@ -252,7 +253,7 @@
       var b = el("button", "chip");
       b.type = "button";
       b.appendChild(el("strong", "", s.name));
-      b.appendChild(document.createTextNode(" " + s.picks + " picks"));
+      b.appendChild(document.createTextNode(" " + (s.weight ? s.weight + " · " : "") + s.picks + " picks"));
       b.setAttribute("aria-pressed", String(s === size));
       b.addEventListener("click", function () {
         size = s;
@@ -294,7 +295,7 @@
       var counts = {};
       picks.forEach(function (p) { counts[p.name] = (counts[p.name] || 0) + 1; });
       var parts = Object.keys(counts).sort().map(function (n) { return n + " ×" + counts[n]; });
-      var box = size.name + " box of " + size.picks + " (" + parts.join(", ") + ")";
+      var box = size.name + " box of " + size.picks + (size.weight ? ", " + size.weight : "") + " (" + parts.join(", ") + ")";
       cart.setQty(box, cart.qtyOf(box) + 1);
       location.href = "order.html";
     });

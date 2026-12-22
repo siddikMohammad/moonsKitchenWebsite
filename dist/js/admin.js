@@ -1,4 +1,5 @@
-/* Admin page: manage orders (status, price, note) and approve reviews.
+/* Admin page: manage orders (status, price, note), approve reviews, and
+   keep the menu (add items, pack size, price, show or hide).
    The server checks admin rights on every request — hiding this page
    from non-admins here is only for convenience. */
 (function () {
@@ -12,7 +13,8 @@
 
   var FILTERS = {
     orders: [["new", "New"], ["confirmed", "Confirmed"], ["ready", "Ready"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["all", "All"]],
-    reviews: [["pending", "To approve"], ["approved", "Approved"], ["hidden", "Hidden"], ["all", "All"]]
+    reviews: [["pending", "To approve"], ["approved", "Approved"], ["hidden", "Hidden"], ["all", "All"]],
+    products: [["all", "All items"]]
   };
   var ORDER_STATUSES = ["new", "confirmed", "ready", "completed", "cancelled"];
   var state = { tab: "orders", status: "new" };
@@ -64,6 +66,115 @@
       '<p class="form-error" role="alert"></p></article>';
   }
 
+  /* ---------- Menu & prices ---------- */
+  // Pack size, unit, price and the show/hide tick: same fields for a new item
+  // and an existing one. `key` keeps the label ids unique.
+  function productFields(p, key) {
+    return '<div class="field"><label for="' + key + 'g">Pack size</label><input id="' + key + 'g" name="pack_size" type="number" min="1" max="100000" step="1" inputmode="numeric" value="' + (p.pack_size == null ? "" : esc(p.pack_size)) + '" placeholder="e.g. 500" /></div>' +
+      '<div class="field"><label for="' + key + 'u">Unit</label><select id="' + key + 'u" name="unit">' +
+      '<option value="g"' + (p.unit !== "pcs" ? " selected" : "") + '>grams</option>' +
+      '<option value="pcs"' + (p.unit === "pcs" ? " selected" : "") + ">pieces</option></select></div>" +
+      '<div class="field"><label for="' + key + 'p">Price (₹)</label><input id="' + key + 'p" name="price" type="number" min="0" max="1000000" step="any" inputmode="decimal" value="' + (p.price == null ? "" : esc(Number(p.price))) + '" placeholder="e.g. 600" /></div>' +
+      '<div class="field"><label class="check"><input name="active" type="checkbox"' + (p.active ? " checked" : "") + " /> Show on Order page</label></div>";
+  }
+
+  function productRow(p) {
+    var badge = !p.active ? ["hidden", "Switched off"] : p.price == null ? ["pending", "No price yet"] : ["approved", "On Order page"];
+    return '<form class="order-card product-edit" data-id="' + p.id + '">' +
+      '<div class="order-head"><h3>' + esc(p.name) + "</h3>" +
+      '<span class="status status-' + badge[0] + '">' + badge[1] + "</span></div>" +
+      '<div class="admin-edit product-fields">' + productFields(p, "p" + p.id) +
+      '<button type="submit" class="btn btn-dark btn-sm btn-inline">Save</button>' +
+      '</div><p class="form-error" role="alert"></p></form>';
+  }
+
+  function categorySection(name, rows) {
+    return '<section data-category="' + esc(name) + '"><h2 class="menu-cat">' + esc(name) + "</h2>" +
+      rows.map(productRow).join("") + "</section>";
+  }
+
+  function renderProducts(rows) {
+    var cats = [];
+    var byCat = {};
+    rows.forEach(function (p) {
+      if (!Object.prototype.hasOwnProperty.call(byCat, p.category)) { byCat[p.category] = []; cats.push(p.category); }
+      byCat[p.category].push(p);
+    });
+    return '<form class="order-card product-add"><h2 class="menu-cat">Add a new item</h2>' +
+      '<div class="field-pair">' +
+      '<div class="field"><label for="newName">Item name</label><input id="newName" name="item_name" maxlength="80" required autocomplete="off" placeholder="e.g. Coconut Cookies" /></div>' +
+      '<div class="field"><label for="newCat">Category</label><input id="newCat" name="category" maxlength="40" required autocomplete="off" list="catList" placeholder="Choose or type a new one" />' +
+      '<datalist id="catList">' + cats.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join("") + "</datalist></div></div>" +
+      '<div class="admin-edit product-fields">' + productFields({ unit: "g", active: true }, "new") +
+      '<button type="submit" class="btn btn-dark btn-sm btn-inline">Add item</button></div>' +
+      '<p class="form-error" role="alert"></p></form>' +
+      '<p class="form-note">Prices are only for you: customers still see “Price on request”. New and switched-off items change on the Order page within a minute or two.</p>' +
+      '<div id="productList">' + cats.map(function (c) { return categorySection(c, byCat[c]); }).join("") + "</div>";
+  }
+
+  function productBody(form) {
+    return {
+      type: "product",
+      pack_size: form.pack_size.value,
+      unit: form.unit.value,
+      price: form.price.value,
+      active: form.active.checked
+    };
+  }
+
+  function saveProduct(form) {
+    var errEl = form.querySelector(".form-error");
+    var btn = form.querySelector("button");
+    var body = productBody(form);
+    body.id = Number(form.getAttribute("data-id"));
+    errEl.textContent = "";
+    btn.disabled = true;
+    MK.api("admin", { method: "PATCH", body: body }).then(function (data) {
+      form.outerHTML = productRow(data.product);
+      var saved = listEl.querySelector('.product-edit[data-id="' + data.product.id + '"] button');
+      if (!saved) return;
+      saved.textContent = "Saved ✓";
+      saved.focus({ preventScroll: true });
+      setTimeout(function () { saved.textContent = "Save"; }, 2500);
+    }).catch(function (err) {
+      errEl.textContent = err.message;
+      btn.disabled = false;
+    });
+  }
+
+  // The new item is put into the list without reloading it, so prices typed
+  // into other items but not saved yet are kept.
+  function addProduct(form) {
+    var errEl = form.querySelector(".form-error");
+    var btn = form.querySelector("button");
+    var body = productBody(form);
+    body.name = form.item_name.value;
+    body.category = form.category.value;
+    errEl.textContent = "";
+    btn.disabled = true;
+    MK.api("admin", { method: "POST", body: body }).then(function (data) {
+      var p = data.product;
+      var section = Array.prototype.filter.call(listEl.querySelectorAll("[data-category]"), function (s) {
+        return s.getAttribute("data-category") === p.category;
+      })[0];
+      if (section) section.insertAdjacentHTML("beforeend", productRow(p));
+      else {
+        var list = document.getElementById("productList");
+        if (list) list.insertAdjacentHTML("beforeend", categorySection(p.category, [p]));
+      }
+      form.reset();
+      btn.disabled = false;
+      var added = listEl.querySelector('.product-edit[data-id="' + p.id + '"]');
+      if (added) {
+        added.scrollIntoView({ block: "center" });
+        added.querySelector("input").focus({ preventScroll: true });
+      }
+    }).catch(function (err) {
+      errEl.textContent = err.message;
+      btn.disabled = false;
+    });
+  }
+
   function renderFilters() {
     filtersEl.hidden = FILTERS[state.tab].length < 2;
     filtersEl.innerHTML = FILTERS[state.tab].map(function (f) {
@@ -81,6 +192,10 @@
     MK.api("admin?type=" + state.tab + "&status=" + state.status).then(function (data) {
       if (asked !== state.tab + state.status) return; // another tab was opened meanwhile
       var rows = data[state.tab] || [];
+      if (state.tab === "products") {
+        listEl.innerHTML = renderProducts(rows);
+        return;
+      }
       listEl.innerHTML = rows.length
         ? rows.map(state.tab === "orders" ? orderCard : reviewCard).join("")
         : '<p class="empty-state">Nothing here.</p>';
@@ -118,6 +233,12 @@
   });
 
   listEl.addEventListener("submit", function (e) {
+    if (e.target.matches(".product-edit, .product-add")) {
+      e.preventDefault();
+      if (e.target.matches(".product-add")) addProduct(e.target);
+      else saveProduct(e.target);
+      return;
+    }
     var form = e.target.closest(".admin-edit");
     if (!form) return;
     e.preventDefault();

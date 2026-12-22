@@ -4,9 +4,13 @@
 //   PATCH { type: "order", id, status?, total_price?, admin_note? }
 //   PATCH { type: "review", id, status }
 //   GET   ?type=stats                         ({ customers, orders })
+//   GET   ?type=products                      (the whole menu, incl. switched-off items)
+//   POST  { type: "product", name, category, pack_size?, unit?, price?, active? }
+//   PATCH { type: "product", id, pack_size?, unit?, price?, active? }
 
 import db from "../lib/db.js";
 import api from "../lib/api.js";
+import catalog from "../lib/catalog.js";
 import v2Lib from "../lib/v2.js";
 
 const { json, cleanText } = api;
@@ -23,6 +27,7 @@ async function stats() {
 
 async function list(q) {
   if (q.type === "stats") return stats();
+  if (q.type === "products") return json(200, { products: await catalog.loadAll() });
   const type = q.type === "reviews" ? "reviews" : "orders";
   const allowed = type === "orders" ? ORDER_STATUSES : REVIEW_STATUSES;
   const where = allowed.includes(q.status) ? { status: q.status } : {};
@@ -55,6 +60,69 @@ async function updateOrder(body) {
   return row ? json(200, { order: row }) : json(404, { error: "Order not found" });
 }
 
+// Optional number in [min, max]; "" or null clears it. Returns { value } or
+// { error }.
+function optionalNumber(raw, min, max, label) {
+  if (raw === null || String(raw).trim() === "") return { value: null };
+  const n = Number(raw);
+  if (!(n >= min && n <= max)) return { error: `${label} must be a number between ${min} and ${max}` };
+  return { value: n };
+}
+
+// The pack / price / show fields shared by adding and editing an item.
+// Returns { fields } or { error }.
+function productFields(body) {
+  const fields = {};
+  if (body.pack_size !== undefined) {
+    const n = optionalNumber(body.pack_size, 1, 100000, "Pack size");
+    if (n.error) return n;
+    fields.pack_size = n.value == null ? null : Math.round(n.value);
+  }
+  if (body.unit !== undefined) {
+    if (!["g", "pcs"].includes(body.unit)) return { error: "Unit must be grams or pieces" };
+    fields.unit = body.unit;
+  }
+  if (body.price !== undefined) {
+    const p = optionalNumber(body.price, 0, 1000000, "Price");
+    if (p.error) return p;
+    fields.price = p.value == null ? null : Math.round(p.value * 100) / 100;
+  }
+  if (body.active !== undefined) fields.active = body.active === true;
+  return { fields };
+}
+
+async function updateProduct(body) {
+  const id = Number(body.id);
+  if (!Number.isInteger(id)) return json(400, { error: "Invalid item id" });
+  const { fields, error } = productFields(body);
+  if (error) return json(400, { error });
+  if (!Object.keys(fields).length) return json(400, { error: "Nothing to update" });
+
+  const row = await db.update("products", { id }, fields);
+  return row ? json(200, { product: row }) : json(404, { error: "Item not found" });
+}
+
+async function addProduct(body) {
+  const name = cleanText(body.name, 80).replace(/\s+/g, " ");
+  if (name.length < 2) return json(400, { error: "Please enter the item name." });
+  let category = cleanText(body.category, 40).replace(/\s+/g, " ");
+  if (category.length < 2) return json(400, { error: "Please choose or type a category." });
+  const { fields, error } = productFields(body);
+  if (error) return json(400, { error });
+
+  const all = await catalog.loadAll();
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  if (all.some((p) => same(p.name, name))) return json(409, { error: `"${name}" is already on the menu.` });
+
+  // "cookies" joins the existing "Cookies"; a new item goes last in its category
+  const inCategory = all.filter((p) => same(p.category, category));
+  if (inCategory.length) category = inCategory[0].category;
+  const last = Math.max(0, ...(inCategory.length ? inCategory : all).map((p) => p.sort_order));
+
+  const row = await db.insert("products", { ...fields, name, category, sort_order: last + (inCategory.length ? 1 : 10) });
+  return json(201, { product: row });
+}
+
 async function updateReview(body) {
   const id = Number(body.id);
   if (!Number.isInteger(id) || !REVIEW_STATUSES.includes(body.status)) return json(400, { error: "Invalid request" });
@@ -69,11 +137,18 @@ const handler = api.safe(async (event) => {
 
   if (event.httpMethod === "GET") return list(event.queryStringParameters || {});
 
+  if (event.httpMethod === "POST") {
+    const body = api.readJsonBody(event);
+    if (!body || body.type !== "product") return json(400, { error: "Invalid request" });
+    return addProduct(body);
+  }
+
   if (event.httpMethod === "PATCH") {
     const body = api.readJsonBody(event);
     if (!body) return json(400, { error: "Invalid request" });
     if (body.type === "order") return updateOrder(body);
     if (body.type === "review") return updateReview(body);
+    if (body.type === "product") return updateProduct(body);
     return json(400, { error: "Invalid type" });
   }
 

@@ -23,11 +23,11 @@ login (Google or email OTP) runs on Netlify Functions.
 | `js/script.js` | Numbered sections: 1 WhatsApp links, 1b Unsplash photo groups, 1c Instagram reels and posts (`INSTAGRAM_POSTS`), 1d testimonials, 2 hero slider, 3 scroll reveal, 4 header/progress, 4b active nav link, 4c FAQ accordion, 5 mobile nav drawer, 6 footer year |
 | `js/cart.js` | Cart shared by both pages (`localStorage` `mk_cart`), bag count, and the Order page `MENU`. Keep `MENU` names the same as the home page's `data-item` values |
 | `order.html`, `js/order-page.js` | Order page: item picker, your order, details, then saved order or one WhatsApp message |
-| `my-orders.html`, `admin.html` + `js/my-orders.js`, `js/admin.js`, `js/app.js` | Customer's orders and reviews; owner page (orders, reviews). `app.js` = shared helpers |
+| `my-orders.html`, `admin.html` + `js/my-orders.js`, `js/admin.js`, `js/app.js` | Customer's orders and reviews; owner page (orders, reviews, Menu & prices: add items, pack size, price, show/hide on the Order page). `app.js` = shared helpers |
 | `js/order.js`, `css/order.css` | Home page "+ Add to order" buttons, Build Your Own Box (`BOX_SIZES`), custom cake form. Load order: `script.js`, `cart.js`, `order.js` |
 | `css/new-design.css` | "Moonrise" design preview, only loaded with `?design=new` |
-| `netlify/functions/` | `send-otp.mjs`, `verify-otp.mjs`, `google-login.js`, `session.js`, `logout.js`, `orders.mjs`, `reviews.mjs`, `admin.mjs` (owner only: `ADMIN_EMAILS`), `instagram.mjs` (latest posts + views), `instagram-refresh.mjs` (daily) |
-| `netlify/lib/` | `session.js` (signed cookie `mk_session`, 30 days), `limits.js` (abuse limits), `v2.js` (Lambda-style to v2 adapter), `db.js` (Supabase REST), `api.js` (auth + JSON helpers), `mail.js` (Brevo), `instagram.js` (Meta API; renewed token kept encrypted in Blobs). Tables: `supabase/schema.sql` |
+| `netlify/functions/` | `send-otp.mjs`, `verify-otp.mjs`, `google-login.js`, `session.js`, `logout.js`, `orders.mjs`, `reviews.mjs`, `admin.mjs` (owner only: `ADMIN_EMAILS`), `menu.mjs` (public item names for the Order page, never prices), `instagram.mjs` (latest posts + views), `instagram-refresh.mjs` (daily) |
+| `netlify/lib/` | `session.js` (signed cookie `mk_session`, 30 days), `limits.js` (abuse limits), `v2.js` (Lambda-style to v2 adapter), `db.js` (Supabase REST), `api.js` (auth + JSON helpers), `mail.js` (Brevo), `catalog.js` (`products` table: the admin's Menu & prices), `instagram.js` (Meta API; renewed token kept encrypted in Blobs). Tables: `supabase/schema.sql` |
 | `netlify/disabled/gate.js` | Site-wide OTP gate, currently OFF (see `netlify.toml`) |
 | `assets/images/` | Logos, favicons, product photos |
 | `dist/` | **Build output. Never edit by hand.** Run `npm run build` |
@@ -40,7 +40,7 @@ login (Google or email OTP) runs on Netlify Functions.
 - Every change must work at phone width (down to 360px) and respect `prefers-reduced-motion`.
 - Keep accessibility attributes (`aria-*`, `alt`, focus states) intact or improve them.
 - Secrets (`BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `OTP_SECRET`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ADMIN_EMAILS`, `INSTAGRAM_TOKEN`) live only in Netlify environment variables. Never write them into files.
-- Prices are intentionally not shown on the site. Customers ask on WhatsApp.
+- Prices are intentionally not shown on the site. Customers ask on WhatsApp. The owner keeps them on the admin page ("Menu & prices"); don't remove that tool.
 - Testimonials must be real customer reviews only. Never invent them.
 - `README.md` is partly out of date (for example, it says there are no photos and that the gate is in `edge-functions/`). Trust the code over the README.
 

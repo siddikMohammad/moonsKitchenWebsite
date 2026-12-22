@@ -150,6 +150,9 @@
    *               "https://www.instagram.com/p/ABC123xyz/"
    * ---------------------------------------------------------- */
   var INSTAGRAM_POSTS = [
+    "https://www.instagram.com/reel/DhNh8b9qMVb/",
+    "https://www.instagram.com/p/DgOxSHevtw1/",
+    "https://www.instagram.com/p/DgJ-TKzPVHi/",
     "https://www.instagram.com/reel/Df9mTZjvYt0/",
     "https://www.instagram.com/p/DfeLGbcvr7A/",
     "https://www.instagram.com/reel/DfXApBCvnfC/",

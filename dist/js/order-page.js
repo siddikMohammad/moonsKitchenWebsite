@@ -27,6 +27,7 @@
   var f = form.elements;
   var placeBtn = document.getElementById("placeBtn");
   var signedIn = false;
+  var menu = cart.MENU; // plus the owner's changes, see loadMenu
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -70,7 +71,7 @@
 
   function render() {
     picker.textContent = "";
-    cart.MENU.forEach(function (group) {
+    menu.forEach(function (group) {
       var g = el("div", "menu-group");
       g.appendChild(el("h3", "", group.category));
       group.items.forEach(function (item) { g.appendChild(row("pick-row", item, "menu")); });
@@ -88,6 +89,25 @@
       cartLines.appendChild(p);
     }
     cartTotal.textContent = cart.count();
+  }
+
+  // The built-in menu shows at once; items added or switched off on the admin
+  // page are then applied. If that can't be loaded, the built-in menu stays.
+  function loadMenu() {
+    if (location.protocol === "file:") return;
+    MK.api("menu").then(function (data) {
+      var hidden = data.hidden || [];
+      var groups = cart.MENU.map(function (g) {
+        return { category: g.category, items: g.items.filter(function (n) { return hidden.indexOf(n) < 0; }) };
+      });
+      (data.items || []).forEach(function (p) {
+        var group = groups.filter(function (g) { return g.category === p.category; })[0];
+        if (!group) { group = { category: p.category, items: [] }; groups.push(group); }
+        if (group.items.indexOf(p.name) < 0) group.items.push(p.name);
+      });
+      menu = groups.filter(function (g) { return g.items.length; });
+      render();
+    }).catch(function () {});
   }
 
   document.addEventListener("click", function (e) {
@@ -241,4 +261,5 @@
   }
 
   render();
+  loadMenu();
 })();
