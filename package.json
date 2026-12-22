@@ -5,7 +5,8 @@
     "node": "18"
   },
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "price-list": "node scripts/price-list.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.2.0"
