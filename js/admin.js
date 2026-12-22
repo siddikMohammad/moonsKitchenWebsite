@@ -133,7 +133,9 @@
     btn.disabled = true;
     MK.api("admin", { method: "PATCH", body: body }).then(function (data) {
       form.outerHTML = productRow(data.product);
-      var saved = listEl.querySelector('.product-edit[data-id="' + data.product.id + '"] button');
+      var savedForm = listEl.querySelector('.product-edit[data-id="' + data.product.id + '"]');
+      if (savedForm && data.warning) savedForm.querySelector(".form-error").textContent = data.warning;
+      var saved = savedForm && savedForm.querySelector("button");
       if (!saved) return;
       saved.textContent = "Saved ✓";
       saved.focus({ preventScroll: true });
@@ -166,6 +168,7 @@
       }
       form.reset();
       btn.disabled = false;
+      if (data.warning) errEl.textContent = data.warning;
       var added = listEl.querySelector('.product-edit[data-id="' + p.id + '"]');
       if (added) {
         added.scrollIntoView({ block: "center" });

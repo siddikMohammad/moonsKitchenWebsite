@@ -93,6 +93,24 @@ function productFields(body) {
   return { fields };
 }
 
+// Saves an item. If the database has no ingredients column yet (the SQL in
+// supabase/schema.sql not run), the rest is still saved, with a warning
+// when ingredients were typed.
+const NO_INGREDIENTS = "Saved, but the ingredients were not: the ingredients column is missing in the database. Run the ingredients line from supabase/schema.sql in the Supabase SQL Editor, then save again.";
+
+async function saveProduct(write, fields) {
+  try {
+    return { row: await write(fields) };
+  } catch (err) {
+    if (!(err instanceof db.DbError) || !("ingredients" in fields)) throw err;
+    const typed = !!fields.ingredients;
+    const rest = Object.assign({}, fields);
+    delete rest.ingredients;
+    const row = await write(rest); // fails again for any other problem
+    return { row, warning: typed ? NO_INGREDIENTS : undefined };
+  }
+}
+
 async function updateProduct(body) {
   const id = Number(body.id);
   if (!Number.isInteger(id)) return json(400, { error: "Invalid item id" });
@@ -100,8 +118,8 @@ async function updateProduct(body) {
   if (error) return json(400, { error });
   if (!Object.keys(fields).length) return json(400, { error: "Nothing to update" });
 
-  const row = await db.update("products", { id }, fields);
-  return row ? json(200, { product: row }) : json(404, { error: "Item not found" });
+  const { row, warning } = await saveProduct((f) => db.update("products", { id }, f), fields);
+  return row ? json(200, { product: row, warning }) : json(404, { error: "Item not found" });
 }
 
 async function addProduct(body) {
@@ -121,8 +139,9 @@ async function addProduct(body) {
   if (inCategory.length) category = inCategory[0].category;
   const last = Math.max(0, ...(inCategory.length ? inCategory : all).map((p) => p.sort_order));
 
-  const row = await db.insert("products", { ...fields, name, category, sort_order: last + (inCategory.length ? 1 : 10) });
-  return json(201, { product: row });
+  const sortOrder = last + (inCategory.length ? 1 : 10);
+  const { row, warning } = await saveProduct((f) => db.insert("products", { ...f, name, category, sort_order: sortOrder }), fields);
+  return json(201, { product: row, warning });
 }
 
 async function updateReview(body) {
