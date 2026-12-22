@@ -264,6 +264,119 @@
     });
   });
 
+  /* ---------- New order alerts ---------- */
+  // While this page is open it asks for new orders every minute. A new one
+  // shows a banner and "(1) New order" in the tab title; with alerts turned
+  // on it also plays a chime, vibrates a phone and shows a notification.
+  // Browsers only allow sound after a tap, hence the button.
+  var CHECK_EVERY = 60 * 1000;
+  var SOUND_KEY = "mk_admin_alerts";
+  var PAGE_TITLE = document.title;
+  var alertEl = document.getElementById("orderAlert");
+  var alertText = document.getElementById("orderAlertText");
+  var soundBtn = document.getElementById("soundBtn");
+  var lastSeenId = null; // highest order id already known
+  var unseen = 0;
+  var audio = null;
+
+  function alertsOn() {
+    try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
+  }
+
+  function showSoundState() {
+    var on = alertsOn();
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.textContent = on ? "🔔 Order alerts on (tap to turn off)" : "🔔 Turn on order alerts";
+  }
+
+  function unlockAudio() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audio) audio = new Ctx();
+    if (audio.state === "suspended") audio.resume();
+  }
+
+  // Three soft two-note chimes, made in the browser (no sound file)
+  function chime() {
+    if (!audio) return;
+    var t = audio.currentTime + 0.05;
+    for (var r = 0; r < 3; r++) {
+      [[880, 0], [1318.5, 0.18]].forEach(function (n) {
+        var osc = audio.createOscillator();
+        var gain = audio.createGain();
+        var start = t + r * 0.9 + n[1];
+        osc.type = "sine";
+        osc.frequency.value = n[0];
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.6);
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start(start);
+        osc.stop(start + 0.65);
+      });
+    }
+  }
+
+  function announce(fresh) {
+    unseen += fresh.length;
+    var first = fresh[0];
+    alertText.textContent = fresh.length === 1
+      ? "New order #" + first.id + " from " + first.customer_name + "."
+      : fresh.length + " new orders, latest #" + first.id + " from " + first.customer_name + ".";
+    alertEl.hidden = false;
+    document.title = "(" + unseen + ") New order · " + PAGE_TITLE;
+    if (!alertsOn()) return;
+    chime();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    if (window.Notification && Notification.permission === "granted" && document.hidden) {
+      try { new Notification("Moon's Kitchen: new order", { body: alertText.textContent, icon: "assets/images/favicon-32.png" }); } catch (e) {}
+    }
+  }
+
+  function checkOrders() {
+    MK.api("admin?type=orders&status=new").then(function (data) {
+      var rows = data.orders || [];
+      var maxId = rows.reduce(function (m, o) { return Math.max(m, o.id); }, lastSeenId || 0);
+      if (lastSeenId !== null) {
+        var fresh = rows.filter(function (o) { return o.id > lastSeenId; });
+        if (fresh.length) announce(fresh);
+      }
+      lastSeenId = maxId;
+    }).catch(function () {}); // try again next minute
+  }
+
+  function clearAlert() {
+    unseen = 0;
+    alertEl.hidden = true;
+    document.title = PAGE_TITLE;
+  }
+
+  function startOrderAlerts() {
+    showSoundState();
+    checkOrders(); // first check only notes what is already there
+    setInterval(checkOrders, CHECK_EVERY);
+    // A saved "on" still needs one tap after a reload before sound can play
+    document.addEventListener("pointerdown", function () { if (alertsOn()) unlockAudio(); }, { once: true });
+  }
+
+  soundBtn.addEventListener("click", function () {
+    var on = !alertsOn();
+    try { localStorage.setItem(SOUND_KEY, on ? "on" : "off"); } catch (e) {}
+    showSoundState();
+    if (!on) return;
+    unlockAudio();
+    chime(); // so the owner hears what an alert sounds like
+    if (window.Notification && Notification.permission === "default") Notification.requestPermission();
+  });
+
+  document.getElementById("orderAlertShow").addEventListener("click", function () {
+    clearAlert();
+    state.tab = "orders";
+    state.status = "new";
+    load();
+  });
+
   MK.session().then(function (s) {
     if (!s.loggedIn) {
       lead.innerHTML = 'Please <a href="' + esc(MK.loginUrl()) + '">sign in</a> with the owner account.';
@@ -276,6 +389,7 @@
     lead.textContent = "Signed in as " + s.email + ". Confirm orders by setting the status and price — the customer sees both in My orders.";
     app.hidden = false;
     load();
+    startOrderAlerts();
     MK.api("admin?type=stats").then(function (d) {
       document.getElementById("stats").innerHTML =
         "<strong>" + d.customers + "</strong> customers &middot; <strong>" + d.orders + "</strong> orders in total";
