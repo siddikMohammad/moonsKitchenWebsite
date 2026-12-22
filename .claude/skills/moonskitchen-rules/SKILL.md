@@ -23,7 +23,8 @@ Read `CLAUDE.md` for the file map. For bug hunting, also use `moonskitchen-fix-i
 
 ## 3. Words and honesty
 - Plain, warm, short English. Say "Baked fresh to order", never "factory", "best in India" or similar claims.
-- **No prices on the website or posters** unless the user asks for that specific one. Mark an approved price with `data-approved-price` (as the Christmas Hamper does) so the rule checker allows it.
+- **Prices on the website come only from the admin page** ("Menu & prices"), shown on the cards and in the item popup; items with no price say "Price on request". Never hard-code a price in HTML unless the user asks for that specific one, and mark it `data-approved-price` (as the Christmas Hamper does) so the rule checker allows it. No prices on posters unless the user asks for that specific one.
+- **Ingredients** come only from the owner, typed on the admin page. Never write or guess them.
 - **Reviews must be real** and approved on the admin page. Never invent reviews, ratings, delivery areas, ingredients, awards or an FSSAI number. If a fact is missing, ask for it.
 - Health words: describe ingredients ("made with ragi"). Don't promise health results.
 - Item names must be identical in three places: `data-item` in `index.html`, `MENU` in `js/cart.js`, and the visible title.

@@ -5,8 +5,8 @@
 //   PATCH { type: "review", id, status }
 //   GET   ?type=stats                         ({ customers, orders })
 //   GET   ?type=products                      (the whole menu, incl. switched-off items)
-//   POST  { type: "product", name, category, pack_size?, unit?, price?, active? }
-//   PATCH { type: "product", id, pack_size?, unit?, price?, active? }
+//   POST  { type: "product", name, category, pack_size?, unit?, price?, ingredients?, active? }
+//   PATCH { type: "product", id, pack_size?, unit?, price?, ingredients?, active? }
 
 import db from "../lib/db.js";
 import api from "../lib/api.js";
@@ -69,7 +69,8 @@ function optionalNumber(raw, min, max, label) {
   return { value: n };
 }
 
-// The pack / price / show fields shared by adding and editing an item.
+// The pack / price / ingredients / show fields shared by adding and editing
+// an item.
 // Returns { fields } or { error }.
 function productFields(body) {
   const fields = {};
@@ -87,6 +88,7 @@ function productFields(body) {
     if (p.error) return p;
     fields.price = p.value == null ? null : Math.round(p.value * 100) / 100;
   }
+  if (body.ingredients !== undefined) fields.ingredients = cleanText(body.ingredients, 600).replace(/\s+/g, " ") || null;
   if (body.active !== undefined) fields.active = body.active === true;
   return { fields };
 }

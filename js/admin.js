@@ -75,7 +75,8 @@
       '<option value="g"' + (p.unit !== "pcs" ? " selected" : "") + '>grams</option>' +
       '<option value="pcs"' + (p.unit === "pcs" ? " selected" : "") + ">pieces</option></select></div>" +
       '<div class="field"><label for="' + key + 'p">Price (₹)</label><input id="' + key + 'p" name="price" type="number" min="0" max="1000000" step="any" inputmode="decimal" value="' + (p.price == null ? "" : esc(Number(p.price))) + '" placeholder="e.g. 600" /></div>' +
-      '<div class="field"><label class="check"><input name="active" type="checkbox"' + (p.active ? " checked" : "") + " /> Show on Order page</label></div>";
+      '<div class="field"><label class="check"><input name="active" type="checkbox"' + (p.active ? " checked" : "") + " /> Show on Order page</label></div>" +
+      '<div class="field ingredients-field"><label for="' + key + 'i">Ingredients <small>(shown in the item popup)</small></label><textarea id="' + key + 'i" name="ingredients" rows="2" maxlength="600" placeholder="e.g. Ragi flour, jaggery, butter, almonds">' + esc(p.ingredients || "") + "</textarea></div>";
   }
 
   function productRow(p) {
@@ -108,7 +109,7 @@
       '<div class="admin-edit product-fields">' + productFields({ unit: "g", active: true }, "new") +
       '<button type="submit" class="btn btn-dark btn-sm btn-inline">Add item</button></div>' +
       '<p class="form-error" role="alert"></p></form>' +
-      '<p class="form-note">Prices are only for you: customers still see “Price on request”. New and switched-off items change on the Order page within a minute or two.</p>' +
+      '<p class="form-note">The price, pack size and ingredients show on the website (items with no price say “Price on request”). Changes appear within a minute or two.</p>' +
       '<div id="productList">' + cats.map(function (c) { return categorySection(c, byCat[c]); }).join("") + "</div>";
   }
 
@@ -118,6 +119,7 @@
       pack_size: form.pack_size.value,
       unit: form.unit.value,
       price: form.price.value,
+      ingredients: form.ingredients.value,
       active: form.active.checked
     };
   }

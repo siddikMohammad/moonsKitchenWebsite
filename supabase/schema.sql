@@ -78,6 +78,10 @@ create table if not exists public.products (
   updated_at  timestamptz not null default now()
 );
 
+-- Ingredients, typed on the admin page and shown in the item popup
+alter table public.products add column if not exists ingredients text
+  check (ingredients is null or char_length(ingredients) <= 600);
+
 drop trigger if exists products_set_updated_at on public.products;
 create trigger products_set_updated_at
   before update on public.products

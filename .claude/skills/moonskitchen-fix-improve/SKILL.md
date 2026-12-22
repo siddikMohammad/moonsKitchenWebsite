@@ -45,7 +45,7 @@ Use Grep for the visible text, class or id. Remember that §1b swaps some emoji 
 - New order buttons: `<a href="#" class="whatsapp-link" data-item="Exact Item Name">`. Never hard-code a `wa.me` URL.
 - New images go in `assets/images/`, compressed (JPG/WebP, ideally < 200 KB), with meaningful `alt` text and `width`/`height` or `aspect-ratio` to avoid layout shift.
 - Login/functions changes: keep the rate limits, HMAC signing and `HttpOnly`/`Secure` cookie flags. Never log or return OTP codes or secrets, and never weaken the checks to "make it work".
-- Text content: no prices and no invented testimonials (see `CLAUDE.md`).
+- Text content: no hard-coded prices (they come from the admin page), no invented ingredients and no invented testimonials (see `CLAUDE.md`).
 
 ## 4. Check it
 Run these checks yourself before saying it's done:

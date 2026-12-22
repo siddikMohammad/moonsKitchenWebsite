@@ -128,6 +128,140 @@
 
   function paintControls() { controls.forEach(function (paint) { paint(); }); }
   document.addEventListener("mk:cart", paintControls);
+
+  /* ------------------------------------------------------------
+   * 1a. Prices and item popup. Prices, pack sizes and ingredients
+   *     come from the admin page ("Menu & prices") through the menu
+   *     function. Items with no price keep "Price on request".
+   *     Tapping a card's photo or name opens a popup with the photo,
+   *     price, ingredients, Order and Add to order.
+   * ---------------------------------------------------------- */
+  var menuInfo = {}; // item name -> { price, pack_size, unit, ingredients }
+
+  function packText(p) {
+    if (!p.pack_size) return "";
+    if (p.unit === "pcs") return p.pack_size + (p.pack_size === 1 ? " pc" : " pcs");
+    return p.pack_size >= 1000 && p.pack_size % 1000 === 0 ? p.pack_size / 1000 + " kg" : p.pack_size + " g";
+  }
+
+  function priceText(p) {
+    if (!p || p.price == null) return "";
+    var pack = packText(p);
+    return "₹" + Number(p.price).toLocaleString("en-IN") + (pack ? " · " + pack : "");
+  }
+
+  function showPrices() {
+    document.querySelectorAll(".product-card").forEach(function (card) {
+      var btn = card.querySelector(".order-btn[data-item]");
+      var note = card.querySelector(".price-note");
+      var text = btn && priceText(menuInfo[btn.getAttribute("data-item")]);
+      if (!text || !note || note.hasAttribute("data-approved-price")) return;
+      note.textContent = text;
+      note.classList.add("has-price");
+    });
+    document.querySelectorAll(".tile[data-item]").forEach(function (tile) {
+      var text = priceText(menuInfo[tile.getAttribute("data-item")]);
+      var name = tile.querySelector(".tile-name");
+      if (!text || !name) return;
+      var small = name.querySelector(".tile-price") || name.appendChild(el("small", "tile-price"));
+      small.textContent = text;
+    });
+  }
+
+  if (location.protocol !== "file:") {
+    fetch("/.netlify/functions/menu")
+      .then(function (res) { return res.ok ? res.json() : {}; })
+      .then(function (data) {
+        (data.items || []).forEach(function (p) { menuInfo[p.name] = p; });
+        showPrices();
+      })
+      .catch(function () { /* no prices: "Price on request" stays */ });
+  }
+
+  function openItem(card) {
+    var btn = card.querySelector(".order-btn[data-item]");
+    if (!btn) return;
+    var item = btn.getAttribute("data-item");
+    var info = menuInfo[item] || {};
+    var dlg = document.createElement("dialog");
+    if (typeof dlg.showModal !== "function") return;
+    dlg.className = "item-popup";
+    dlg.setAttribute("aria-labelledby", "itemPopupTitle");
+
+    var close = button("item-close", "×", "Close", function () { dlg.close(); });
+    dlg.appendChild(close);
+
+    var media = el("div", "item-photo");
+    var img = card.querySelector(".product-media img");
+    if (img) {
+      var copy = img.cloneNode(false);
+      copy.removeAttribute("loading");
+      copy.removeAttribute("class");
+      copy.sizes = "(max-width: 520px) 100vw, 460px";
+      media.appendChild(copy);
+      if (img.classList.contains("online-photo")) media.appendChild(el("small", "item-photo-note", "Representative photo"));
+    } else {
+      var tile = card.querySelector(".product-media");
+      media.classList.add("item-photo-emoji");
+      media.style.cssText = tile ? tile.getAttribute("style") || "" : "";
+      // The emoji is the tile's own text, without the badge
+      var emoji = tile ? Array.prototype.filter.call(tile.childNodes, function (n) { return n.nodeType === 3; })
+        .map(function (n) { return n.textContent; }).join("").trim() : "";
+      media.appendChild(el("span", "", emoji || "🍪")).setAttribute("aria-hidden", "true");
+    }
+    dlg.appendChild(media);
+
+    var body = el("div", "item-body");
+    body.appendChild(el("h2", "", item)).id = "itemPopupTitle";
+    var note = card.querySelector(".price-note");
+    var approved = card.querySelector("[data-approved-price]");
+    var price = approved ? approved.textContent + (note ? " · " + note.textContent : "") : priceText(info);
+    body.appendChild(el("p", "item-price", price || "Price on request"));
+    var desc = card.querySelector(".product-desc");
+    if (desc) body.appendChild(el("p", "item-desc", desc.textContent));
+    body.appendChild(el("h3", "", "Ingredients"));
+    body.appendChild(el("p", "item-desc", info.ingredients || "Ask us on WhatsApp and we'll tell you exactly what goes in."));
+
+    var actions = el("div", "item-actions");
+    var wa = el("a", "order-btn whatsapp-link");
+    wa.href = btn.href;
+    wa.target = "_blank";
+    wa.rel = "noopener";
+    wa.innerHTML = '<svg aria-hidden="true"><use href="#i-wa"/></svg>Order on WhatsApp';
+    actions.appendChild(wa);
+    actions.appendChild(makeControl(item));
+    paintControls();
+    body.appendChild(actions);
+    dlg.appendChild(body);
+
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("close", function () {
+      controls.pop(); // this popup's Add to order control
+      dlg.remove();
+      if (opener && opener.focus) opener.focus({ preventScroll: true });
+    });
+    var opener = document.activeElement;
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    close.focus();
+  }
+
+  document.querySelectorAll(".product-card").forEach(function (card) {
+    var btn = card.querySelector(".order-btn[data-item]");
+    var title = card.querySelector("h3");
+    var media = card.querySelector(".product-media");
+    if (!btn || !title || !media) return;
+    // The name becomes a button, so the popup also opens by keyboard
+    var open = el("button", "item-open", title.textContent);
+    open.type = "button";
+    open.setAttribute("aria-haspopup", "dialog");
+    title.textContent = "";
+    title.appendChild(open);
+    open.addEventListener("click", function () { openItem(card); });
+    media.classList.add("is-clickable");
+    media.addEventListener("click", function () { openItem(card); });
+  });
+
   paintControls();
 
   /* ------------------------------------------------------------

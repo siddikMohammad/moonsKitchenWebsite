@@ -1,5 +1,5 @@
-// Public: item names for the Order page. { items: [{ name, category }],
-// hidden: [name] }. No prices (see lib/catalog.js).
+// Public: the menu for the home and Order pages. { items: [{ name, category,
+// pack_size, unit, price, ingredients }], hidden: [name] } (see lib/catalog.js).
 
 import api from "../lib/api.js";
 import catalog from "../lib/catalog.js";
