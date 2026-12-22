@@ -117,7 +117,7 @@
           "name": "Do you offer pickup or delivery?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Both can be arranged. Share your location when you order on WhatsApp and we'll sort out pickup or delivery with you over chat."
+            "text": "Both can be arranged. Share your location when you order on WhatsApp and we'll sort out pickup or delivery with you over chat. Delivery charges apply and are paid by the customer; we'll confirm the charge with your total."
           }
         },
         {
@@ -274,6 +274,22 @@
         <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
         <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>
       </button>
+    </section>
+
+    <!-- CHRISTMAS HAMPER: only shown during Christmas and New Year (see .festive-only in css/style.css) -->
+    <section class="section festive-only" id="christmas-hamper" aria-labelledby="hamperTitle">
+      <div class="container">
+        <article class="product-card hamper-card reveal">
+          <div class="product-media"><span class="badge">Christmas Special</span><img src="assets/images/christmas-hamper.webp" srcset="assets/images/christmas-hamper-400.webp 400w, assets/images/christmas-hamper.webp 478w" sizes="(max-width: 720px) 100vw, 300px" width="478" height="598" alt="Moon's Kitchen Christmas hamper box with a Christmas tree window" loading="lazy"></div>
+          <div class="product-body">
+            <h2 id="hamperTitle">Christmas Hamper</h2>
+            <p class="product-desc">1 cupcake, 1 plum cake, 2 cookies and 1 brownie, baked fresh to order.</p>
+            <p class="hamper-price" data-approved-price>₹289</p>
+            <p class="price-note">Delivery charges extra, paid by the customer</p>
+            <a href="#" class="order-btn whatsapp-link" data-item="Christmas Hamper"><svg><use href="#i-wa"/></svg>Order</a>
+          </div>
+        </article>
+      </div>
     </section>
 
     <!-- BROWSE CATEGORIES -->
@@ -747,7 +763,7 @@
                   <span>Do you offer pickup or delivery?</span><span class="faq-icon" aria-hidden="true"></span>
                 </button>
               </h3>
-              <div class="faq-a" id="faq-a5" role="region" aria-labelledby="faq-q5"><div><p>Both can be arranged. Share your location when you order on WhatsApp and we'll sort out pickup or delivery with you over chat.</p></div></div>
+              <div class="faq-a" id="faq-a5" role="region" aria-labelledby="faq-q5"><div><p>Both can be arranged. Share your location when you order on WhatsApp and we'll sort out pickup or delivery with you over chat. Delivery charges apply and are paid by the customer; we'll confirm the charge with your total.</p></div></div>
             </div>
             <div class="faq-item">
               <h3 class="faq-q">

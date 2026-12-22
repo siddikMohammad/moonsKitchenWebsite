@@ -17,7 +17,12 @@
    * the home page, change it here too: names must match the home
    * page's data-item values.
    * ---------------------------------------------------------- */
+  // `festivals` (optional): the group only shows while one of those
+  // festivals is on (<html data-festival>, set by js/theme.js).
   var MENU = [
+    { category: "Christmas Special", festivals: ["christmas", "newyear"], items: [
+      "Christmas Hamper"
+    ] },
     { category: "Cookies", items: [
       "Millet Cookies (15+ Dryfruits)", "Ragi Cookies", "Ragi Chocolate Cookies", "Kesar Pista Cookies",
       "Almonds Oats Cookies", "Fruit Cookies", "Multigrain Cookies", "Jowar Cookies",
@@ -36,6 +41,10 @@
       "Rasmalai Cupcakes", "Strawberry Cupcakes", "Pista Cupcakes"
     ] }
   ];
+
+  // Drop festival-only groups when that festival is not on
+  var festivalOn = document.documentElement.getAttribute("data-festival");
+  MENU = MENU.filter(function (g) { return !g.festivals || g.festivals.indexOf(festivalOn) >= 0; });
 
   function clean(lines) {
     if (!Array.isArray(lines)) return [];

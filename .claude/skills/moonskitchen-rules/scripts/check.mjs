@@ -51,7 +51,9 @@ for (const f of ["css/order.css", "css/new-design.css"].filter(existsSync)) {
   ok(!hex.length, "no hex colours in " + f, hex.join(", "));
 }
 ok(/DEFAULT_THEME = "caramel"/.test(read("js/theme.js")), "default theme is caramel");
-ok(!/₹\s*\d|&#8377;\s*\d|Rs\.?\s*\d/.test(home + (html["order.html"] || "")), "no prices on the home or Order page");
+// A price the owner asked for is marked data-approved-price and allowed
+const unapproved = (home + (html["order.html"] || "")).replace(/<[^>]*\bdata-approved-price\b[^>]*>[^<]*</g, "<");
+ok(!/₹\s*\d|&#8377;\s*\d|Rs\.?\s*\d/.test(unapproved), "no prices on the home or Order page");
 for (const f of pages) {
   const n = (html[f].match(/<h1\b/g) || []).length;
   if (f === "login.html") warn(n === 1, "one h1", `${f} has ${n}`); else ok(n === 1, `one h1 in ${f}`, "found " + n);

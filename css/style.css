@@ -1052,6 +1052,26 @@ svg { width: 1em; height: 1em; }
 
 .product-card-featured { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 
+/* ---------- Christmas hamper (festival only) ---------- */
+/* Shown only while Christmas or New Year is on (<html data-festival>) */
+.festive-only { display: none; }
+[data-festival="christmas"] .festive-only,
+[data-festival="newyear"] .festive-only { display: block; }
+.hamper-card {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  max-width: 760px;
+  margin: 0 auto;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.hamper-card .product-media { aspect-ratio: 4 / 5; }
+.hamper-card .product-body { justify-content: center; padding: 26px 28px; }
+.hamper-card h2 { font-family: var(--font-head); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 600; line-height: 1.2; margin-bottom: 0.35em; }
+.hamper-card .product-desc { font-size: 0.98rem; }
+.hamper-price { font-family: var(--font-head); font-size: 1.7rem; font-weight: 600; color: var(--choc); margin-bottom: 0.2em; }
+.hamper-card .order-btn { margin-top: 0; align-self: flex-start; }
+
 /* ---------- Category feature rows ---------- */
 .feature-stack { display: grid; gap: 34px; }
 
@@ -1851,6 +1871,9 @@ svg { width: 1em; height: 1em; }
 }
 
 @media (max-width: 720px) {
+  .hamper-card { grid-template-columns: minmax(0, 1fr); }
+  .hamper-card .product-body { padding: 18px 18px 20px; }
+  .hamper-card .order-btn { align-self: stretch; }
   html { scroll-padding-top: 134px; }
   .notice { font-size: 0.72rem; letter-spacing: 0; text-transform: none; padding: 8px 12px; }
   .menu-bar {
