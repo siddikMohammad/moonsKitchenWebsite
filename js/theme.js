@@ -73,7 +73,7 @@
     {
       theme: "christmas",
       wish: "🎄 Merry Christmas from Moon's Kitchen · Order your Christmas bakes on WhatsApp",
-      dates: [["12-20", "12-26"]]
+      dates: [["12-20", "12-29"]] // runs on until the New Year theme, so the Christmas Hamper stays up
     },
     {
       theme: "sankranti",
