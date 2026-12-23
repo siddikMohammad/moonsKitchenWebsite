@@ -97,7 +97,10 @@
     if (location.protocol === "file:") return;
     MK.api("menu").then(function (data) {
       var hidden = data.hidden || [];
-      var groups = cart.MENU.map(function (g) {
+      // Festival offers from the admin page replace the built-in festival items
+      var offers = Array.isArray(data.offers) ? data.offers : null;
+      var builtIn = cart.MENU.filter(function (g) { return !(offers && g.festivals); });
+      var groups = builtIn.map(function (g) {
         return { category: g.category, items: g.items.filter(function (n) { return hidden.indexOf(n) < 0; }) };
       });
       (data.items || []).forEach(function (p) {
@@ -105,6 +108,15 @@
         if (!group) { group = { category: p.category, items: [] }; groups.push(group); }
         if (group.items.indexOf(p.name) < 0) group.items.push(p.name);
       });
+      // Shown first, under the label on their photo ("Christmas Special")
+      var festive = [];
+      (offers || []).forEach(function (o) {
+        var title = o.badge || "Festival offers";
+        var group = festive.filter(function (g) { return g.category === title; })[0];
+        if (!group) { group = { category: title, items: [] }; festive.push(group); }
+        group.items.push(o.name);
+      });
+      groups = festive.concat(groups);
       menu = groups.filter(function (g) { return g.items.length; });
       render();
     }).catch(function () {});

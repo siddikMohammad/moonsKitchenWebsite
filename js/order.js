@@ -108,7 +108,7 @@
     waBtn.insertAdjacentElement("afterend", makeControl(waBtn.getAttribute("data-item")));
   });
 
-  document.querySelectorAll(".tile[data-item]").forEach(function (tile) {
+  function setUpTile(tile) {
     var item = tile.getAttribute("data-item");
     var cta = tile.querySelector(".tile-cta");
     if (!cta) return;
@@ -124,7 +124,8 @@
       say(item + " added.");
       nudgeSignIn();
     });
-  });
+  }
+  document.querySelectorAll(".tile[data-item]").forEach(setUpTile);
 
   function paintControls() { controls.forEach(function (paint) { paint(); }); }
   document.addEventListener("mk:cart", paintControls);
@@ -155,7 +156,7 @@
       var btn = card.querySelector(".order-btn[data-item]");
       var note = card.querySelector(".price-note");
       var text = btn && priceText(menuInfo[btn.getAttribute("data-item")]);
-      if (!text || !note || note.hasAttribute("data-approved-price")) return;
+      if (!text || !note || note.hasAttribute("data-approved-price") || card.classList.contains("hamper-card")) return;
       note.textContent = text;
       note.classList.add("has-price");
     });
@@ -168,12 +169,148 @@
     });
   }
 
+  /* ---------- Items and photos added on the admin page ---------- */
+  // Which row a new item joins. Any other category gets a row of its own.
+  var CATEGORY_ROWS = {
+    "Cookies": { id: "classic-cookies", emoji: "🍪" },
+    "Ragi Special": { id: "ragi-special", emoji: "🌾" },
+    "Brownies": { id: "brownies", emoji: "🍫" },
+    "Cupcakes": { id: "cupcakes", emoji: "🧁" }
+  };
+  var newRows = {}; // category -> its track
+
+  function newRow(category) {
+    var row = el("div", "feature-row");
+    var intro = el("div", "feature-intro");
+    intro.appendChild(el("h3", "", category));
+    intro.appendChild(el("p", "", "Baked fresh to order."));
+    var wa = el("a", "btn btn-dark btn-sm", "Order on WhatsApp");
+    wa.href = MK.itemUrl(category);
+    wa.target = "_blank";
+    wa.rel = "noopener noreferrer";
+    intro.appendChild(wa);
+    var emoji = el("span", "feature-emoji", "🍪");
+    emoji.setAttribute("aria-hidden", "true");
+    intro.appendChild(emoji);
+    var track = el("div", "feature-track");
+    row.appendChild(intro);
+    row.appendChild(track);
+    var stack = document.querySelector(".feature-stack");
+    stack.insertBefore(row, stack.querySelector(".menu-footnote"));
+    if (MK.addArrows) MK.addArrows(track);
+    return track;
+  }
+
+  function trackFor(category) {
+    var known = Object.prototype.hasOwnProperty.call(CATEGORY_ROWS, category) && byId(CATEGORY_ROWS[category].id);
+    if (known) return known.querySelector(".feature-track");
+    if (!Object.prototype.hasOwnProperty.call(newRows, category)) newRows[category] = newRow(category);
+    return newRows[category];
+  }
+
+  // A tile for every menu item that has no card on this page yet
+  function addNewItems(items) {
+    var shown = {};
+    document.querySelectorAll(".order-btn[data-item], .tile[data-item]").forEach(function (n) { shown[n.getAttribute("data-item")] = true; });
+    items.forEach(function (p) {
+      if (shown[p.name] === true) return;
+      var track = trackFor(p.category);
+      if (!track) return;
+      var row = CATEGORY_ROWS[p.category];
+      var tile = el("a", "tile");
+      tile.setAttribute("data-item", p.name);
+      var media = el("span", "tile-media", row ? row.emoji : "🍪");
+      media.style.setProperty("--tile", "var(--sand)");
+      tile.appendChild(media);
+      tile.appendChild(el("span", "tile-name", p.name.replace(/^Ragi Special – /, "")));
+      tile.appendChild(el("span", "tile-cta"));
+      track.appendChild(tile);
+      setUpTile(tile);
+      track.dispatchEvent(new Event("scroll")); // refresh the row's arrows
+    });
+  }
+
+  // The owner's own photo replaces the built-in or online one
+  function showPhotos(items) {
+    var nodes = {};
+    document.querySelectorAll(".order-btn[data-item], .tile[data-item]").forEach(function (n) { nodes[n.getAttribute("data-item")] = n; });
+    items.forEach(function (p) {
+      var node = p.photo && nodes[p.name];
+      if (!node) return;
+      var card = node.closest(".product-card");
+      var media = (card || node).querySelector(".product-media, .tile-media");
+      if (!media) return;
+      var img = new Image();
+      img.className = "own-photo";
+      img.decoding = "async";
+      img.alt = card ? p.name : ""; // tiles name the item in their text
+      img.onload = function () {
+        media.setAttribute("data-own-photo", ""); // stops script.js adding its online photo
+        media.querySelectorAll("img").forEach(function (old) { old.remove(); });
+        media.appendChild(img);
+      };
+      img.src = p.photo;
+    });
+  }
+
+  /* ---------- Festival offers ---------- */
+  // Offers on today, from the admin page ("Festival offers"). They replace
+  // the Christmas Hamper written in index.html, which only stays when the
+  // offers can't be loaded.
+  function offerCard(o) {
+    var card = el("article", "product-card hamper-card");
+    var media = el("div", "product-media");
+    if (o.photo) {
+      var img = new Image();
+      img.alt = o.name;
+      img.src = o.photo;
+      media.appendChild(img);
+    } else {
+      media.classList.add("product-media-emoji");
+      media.style.setProperty("--tile", "var(--sand)");
+      media.appendChild(el("span", "", "🎁")).setAttribute("aria-hidden", "true");
+    }
+    if (o.badge) media.appendChild(el("span", "badge", o.badge));
+    card.appendChild(media);
+
+    var body = el("div", "product-body");
+    body.appendChild(el("h2", "", o.name));
+    if (o.description) body.appendChild(el("p", "product-desc", o.description));
+    body.appendChild(el("p", "hamper-price", priceText({ price: o.price }) || "Price on request"));
+    if (o.note) body.appendChild(el("p", "price-note", o.note));
+    var wa = el("a", "order-btn");
+    wa.setAttribute("data-item", o.name);
+    wa.href = MK.itemUrl(o.name);
+    wa.target = "_blank";
+    wa.rel = "noopener noreferrer";
+    wa.innerHTML = '<svg aria-hidden="true"><use href="#i-wa"/></svg>Order';
+    body.appendChild(wa);
+    body.appendChild(makeControl(o.name));
+    card.appendChild(body);
+    return card;
+  }
+
+  function showOffers(offers) {
+    var section = byId("offers");
+    if (!Array.isArray(offers) || !section) return;
+    var builtIn = byId("christmas-hamper");
+    if (builtIn) builtIn.remove();
+    var list = section.querySelector(".offer-list");
+    offers.forEach(function (o) { list.appendChild(offerCard(o)); });
+    section.hidden = !offers.length;
+  }
+
   if (location.protocol !== "file:") {
     fetch("/.netlify/functions/menu")
       .then(function (res) { return res.ok ? res.json() : {}; })
       .then(function (data) {
-        (data.items || []).forEach(function (p) { menuInfo[p.name] = p; });
+        var items = data.items || [];
+        items.forEach(function (p) { menuInfo[p.name] = p; });
+        showOffers(data.offers);
+        addNewItems(items);
         showPrices();
+        showPhotos(items);
+        paintControls();
       })
       .catch(function () { /* no prices: "Price on request" stays */ });
   }
@@ -311,8 +448,9 @@
   }
 
   /* ------------------------------------------------------------
-   * 2. Build your own box — items are read from the menu on the
-   *    page, so a new product appears here automatically
+   * 2. Build your own box — items are read from the cards written in
+   *    index.html. Items added on the admin page are not offered here,
+   *    because many are whole packs ("Box of 9").
    * ---------------------------------------------------------- */
   var boxRoot = byId("boxBuilder");
   if (boxRoot) {

@@ -29,7 +29,7 @@
   };
 
   // Used by js/order.js, so the number stays in this one place
-  window.MoonsKitchen = { whatsappUrl: buildMessageUrl };
+  window.MoonsKitchen = { whatsappUrl: buildMessageUrl, itemUrl: buildWhatsAppUrl };
 
   function buildCatalogUrl() {
     return "https://wa.me/c/" + WHATSAPP_NUMBER;
@@ -108,6 +108,7 @@
     img.decoding = "async";
     img.className = isFeature ? "feature-img" : "online-photo";
     img.onload = function () {
+      if (el.hasAttribute("data-own-photo")) return; // the owner's photo came first (js/order.js)
       if (isFeature) {
         el.replaceWith(img);
       } else {
@@ -123,6 +124,7 @@
         entries.forEach(function (entry) {
           if (!entry.isIntersecting) return;
           photoObserver.unobserve(entry.target);
+          if (entry.target.hasAttribute("data-own-photo")) return;
           loadPhoto(entry.target, entry.target.getAttribute("data-photo-id"));
         });
       }, { rootMargin: "400px" })
@@ -150,6 +152,10 @@
    *               "https://www.instagram.com/p/ABC123xyz/"
    * ---------------------------------------------------------- */
   var INSTAGRAM_POSTS = [
+    "https://www.instagram.com/reel/DhSSfI8I_Bg/",
+    "https://www.instagram.com/reel/DhSG4BuyChF/",
+    "https://www.instagram.com/reel/DhR0_AToOPQ/",
+    "https://www.instagram.com/reel/DhQFGGZPXeW/",
     "https://www.instagram.com/reel/DhNh8b9qMVb/",
     "https://www.instagram.com/p/DgOxSHevtw1/",
     "https://www.instagram.com/p/DgJ-TKzPVHi/",
@@ -431,7 +437,7 @@
   var reduceMotionRows = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ARROW_PATHS = { "-1": "M15 6l-6 6 6 6", "1": "M9 6l6 6-6 6" };
 
-  document.querySelectorAll(SCROLL_ROWS).forEach(function (row) {
+  function addArrows(row) {
     var wrap = document.createElement("div");
     wrap.className = "scroll-wrap";
     row.parentNode.insertBefore(wrap, row);
@@ -469,7 +475,9 @@
     window.addEventListener("load", update);
     if ("ResizeObserver" in window) new ResizeObserver(update).observe(row);
     update();
-  });
+  }
+  document.querySelectorAll(SCROLL_ROWS).forEach(addArrows);
+  window.MoonsKitchen.addArrows = addArrows; // js/order.js adds rows for new categories
 
   /* ------------------------------------------------------------
    * 2c. 3D tilt + shine on product cards, tiles and categories

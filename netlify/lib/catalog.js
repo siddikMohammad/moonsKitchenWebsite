@@ -12,6 +12,7 @@ async function loadAll() {
   try {
     return await db.select("products", Object.assign({ columns: BASE + ",ingredients" }, query));
   } catch (err) {
+    if (err.unreachable) throw err; // not a missing column
     const rows = await db.select("products", Object.assign({ columns: BASE }, query));
     return rows.map((p) => Object.assign(p, { ingredients: null }));
   }
@@ -19,8 +20,8 @@ async function loadAll() {
 
 // What the public website may see: name, category, pack, price and
 // ingredients of the items that are switched on. Items with no price show
-// "Price on request".
-async function loadPublic() {
+// "Price on request". `photos` = { product id: photo URL } from lib/media.js.
+async function loadPublic(photos) {
   const all = await loadAll();
   return {
     items: all.filter((p) => p.active).map((p) => ({
@@ -30,6 +31,7 @@ async function loadPublic() {
       unit: p.unit,
       price: p.price == null ? null : Number(p.price),
       ingredients: p.ingredients || null,
+      photo: (photos && photos[p.id]) || null,
     })),
     hidden: all.filter((p) => !p.active).map((p) => p.name),
   };

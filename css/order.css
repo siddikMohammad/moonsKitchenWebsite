@@ -270,6 +270,12 @@ body.has-basket .site-footer { padding-bottom: 100px; }
 .line-items { margin: 6px 0 0; padding: 0; list-style: none; }
 .line-items li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 0.94rem; overflow-wrap: anywhere; }
 .line-items strong { flex-shrink: 0; }
+/* Admin: what the customer ordered */
+.ordered-items { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 12%, transparent); }
+.ordered-items h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; color: var(--choc); font-size: 0.95rem; }
+.ordered-items h4 small { color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+.ordered-items .line-items li + li { border-top: 1px solid var(--line); }
+.ordered-items .line-items li { padding: 6px 0; }
 .status {
   display: inline-block;
   padding: 4px 11px;
@@ -324,6 +330,20 @@ body.has-basket .site-footer { padding-bottom: 100px; }
 .ingredients-field textarea { min-height: 0; resize: vertical; }
 .field > label.check { display: flex; align-items: center; gap: 8px; min-height: 46px; margin: 0; font-size: 0.9rem; cursor: pointer; }
 .field .check input { flex: none; width: 20px; min-height: 0; height: 20px; accent-color: var(--choc); }
+/* Photo picker (menu items and offers) */
+.product-fields .photo-field { grid-column: 1 / -1; order: 1; }
+.photo-field { display: flex; align-items: center; gap: 14px; }
+.photo-field > div { min-width: 0; flex: 1; }
+.photo-field label { display: block; margin-bottom: 5px; font-size: 0.82rem; font-weight: 600; color: var(--choc); }
+.photo-field small { font-weight: 400; color: var(--muted); }
+.photo-field [type="file"] { max-width: 100%; padding: 8px; font-size: 0.86rem; }
+.field > .photo-thumb { flex: none; display: grid; place-items: center; margin: 0; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; background: var(--sand); }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-none { color: var(--muted); font-size: 0.76rem; }
+/* Festival offers */
+.offer-form .order-head { margin-bottom: 14px; }
+.offer-form .menu-cat { margin-top: 0; }
+.offer-actions { display: flex; align-items: center; gap: 16px; }
 .contact-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .contact-links a { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--choc); font-size: 0.86rem; font-weight: 600; }
 .contact-links a:hover { border-color: var(--gold); }
@@ -507,7 +527,9 @@ body.has-basket .site-footer { padding-bottom: 100px; }
   .basket-fab { left: 16px; right: 84px; bottom: 16px; min-height: 52px; padding: 0 18px; justify-content: space-between; transform: none; }
   .admin-edit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .admin-edit .note-field, .admin-edit button { grid-column: 1 / -1; }
-  .product-fields .ingredients-field { order: 0; }
+  .product-fields .ingredients-field,
+  .product-fields .photo-field { order: 0; }
+  .product-fields .photo-field .remove-btn { grid-column: auto; }
   /* Order / My orders / Admin: links on their own swipeable row */
   .app-bar-inner { flex-wrap: wrap; gap: 2px 12px; padding-top: 8px; padding-bottom: 8px; }
   .app-bar nav { overflow-x: auto; }

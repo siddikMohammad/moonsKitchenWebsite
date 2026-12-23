@@ -1,5 +1,6 @@
 /* Admin page: manage orders (status, price, note), approve reviews, and
-   keep the menu (add items, pack size, price, show or hide).
+   keep the menu (add items, photo, pack size, price, show or hide) and the
+   festival offers.
    The server checks admin rights on every request — hiding this page
    from non-admins here is only for convenience. */
 (function () {
@@ -14,7 +15,8 @@
   var FILTERS = {
     orders: [["new", "New"], ["confirmed", "Confirmed"], ["ready", "Ready"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["all", "All"]],
     reviews: [["pending", "To approve"], ["approved", "Approved"], ["hidden", "Hidden"], ["all", "All"]],
-    products: [["all", "All items"]]
+    products: [["all", "All items"]],
+    offers: [["all", "All offers"]]
   };
   var ORDER_STATUSES = ["new", "confirmed", "ready", "completed", "cancelled"];
   var state = { tab: "orders", status: "new" };
@@ -26,6 +28,21 @@
     return "https://wa.me/" + digits + "?text=" + encodeURIComponent(msg);
   }
 
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+  // "Items ordered" box: every item with its quantity, and the total count
+  function orderedItems(items) {
+    items = items || [];
+    var pieces = items.reduce(function (n, l) { return n + (Number(l.qty) || 0); }, 0);
+    return '<section class="ordered-items"><h4>Items ordered <small>' + esc(plural(items.length, "item") + " · total quantity " + pieces) + "</small></h4>" +
+      (items.length ? MK.itemsList(items) : '<p class="order-meta">No items were saved with this order.</p>') + "</section>";
+  }
+
+  // "Ragi Cookies × 2, Fudge Brownie × 1" for the new order alert
+  function itemsText(items) {
+    return (items || []).map(function (l) { return l.item + " × " + l.qty; }).join(", ");
+  }
+
   function orderCard(o) {
     var options = ORDER_STATUSES.map(function (s) {
       return '<option value="' + s + '"' + (s === o.status ? " selected" : "") + ">" + s.charAt(0).toUpperCase() + s.slice(1) + "</option>";
@@ -34,7 +51,7 @@
       '<div class="order-head"><div><h3>#' + esc(o.id) + " &middot; " + esc(o.customer_name) + "</h3>" +
       "<small>" + esc(MK.date(o.created_at, true)) + " &middot; " + esc(o.customer_email) + "</small></div>" +
       MK.statusBadge(o.status) + "</div>" +
-      MK.itemsList(o.items) +
+      orderedItems(o.items) +
       '<p class="order-meta"><strong>' + (o.fulfilment === "delivery" ? "Delivery" : "Pickup") + "</strong>" +
       (o.preferred_date ? " &middot; for " + esc(MK.date(o.preferred_date)) : "") +
       (o.address ? "<br>" + esc(o.address) : "") + "</p>" +
@@ -66,6 +83,100 @@
       '<p class="form-error" role="alert"></p></article>';
   }
 
+  /* ---------- Photos (menu items and offers) ---------- */
+  // The chosen photo is made smaller here, in the browser, before it is sent.
+  // form.newPhoto: undefined = no change, null = remove, text = a new photo.
+  var PHOTO_SIDE = 1000;
+  var PHOTO_BYTES = 200 * 1024;
+
+  function photoField(url, key, removable) {
+    return '<div class="field photo-field"><span class="photo-thumb">' +
+      (url ? '<img src="' + esc(url) + '" alt="Current photo" loading="lazy" />' : '<span class="photo-none">No photo</span>') + "</span>" +
+      '<div><label for="' + key + 'f">Photo <small>(optional)</small></label>' +
+      '<input id="' + key + 'f" name="photo_file" type="file" accept="image/*" />' +
+      '<button type="button" class="remove-btn" data-photo-remove' + (removable ? "" : " hidden") + ">Remove photo</button></div></div>";
+  }
+
+  function toBlob(canvas, type, quality) {
+    return new Promise(function (resolve) { canvas.toBlob(resolve, type, quality); });
+  }
+
+  function shrinkPhoto(file) {
+    var url = URL.createObjectURL(file);
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error("That file couldn't be opened as a photo. Please choose a JPG or PNG.")); };
+      img.src = url;
+    }).then(function (img) {
+      var scale = Math.min(1, PHOTO_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "white"; // behind see-through PNGs
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      var attempt = function (quality) {
+        return toBlob(canvas, "image/webp", quality).then(function (blob) {
+          // Some iPhones can't make WebP and give a PNG instead: use JPG there
+          return blob && blob.type === "image/webp" ? blob : toBlob(canvas, "image/jpeg", quality);
+        }).then(function (blob) {
+          if (!blob) throw new Error("That photo couldn't be prepared. Please try another one.");
+          return blob.size > PHOTO_BYTES && quality > 0.45 ? attempt(quality - 0.12) : blob;
+        });
+      };
+      return attempt(0.84);
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(new Error("That photo couldn't be read.")); };
+        reader.readAsDataURL(blob);
+      });
+    }).finally(function () { URL.revokeObjectURL(url); });
+  }
+
+  function showThumb(form, src) {
+    var thumb = form.querySelector(".photo-thumb");
+    thumb.textContent = "";
+    var node = document.createElement(src ? "img" : "span");
+    if (src) { node.src = src; node.alt = "Chosen photo"; }
+    else { node.className = "photo-none"; node.textContent = "No photo"; }
+    thumb.appendChild(node);
+    form.querySelector("[data-photo-remove]").hidden = !src;
+  }
+
+  listEl.addEventListener("change", function (e) {
+    if (e.target.name !== "photo_file" || !e.target.files[0]) return;
+    var form = e.target.form;
+    var errEl = form.querySelector(".form-error");
+    var submit = form.querySelector('[type="submit"]');
+    errEl.textContent = "";
+    submit.disabled = true;
+    shrinkPhoto(e.target.files[0]).then(function (dataUrl) {
+      form.newPhoto = dataUrl;
+      showThumb(form, dataUrl);
+    }).catch(function (err) {
+      e.target.value = "";
+      errEl.textContent = err.message;
+    }).then(function () { submit.disabled = false; });
+  });
+
+  listEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-photo-remove]");
+    if (!btn) return;
+    btn.form.newPhoto = null;
+    btn.form.photo_file.value = "";
+    showThumb(btn.form, null);
+  });
+
+  // Adds the photo to a request, only when it was changed
+  function withPhoto(body, form) {
+    if (form.newPhoto !== undefined) body.photo = form.newPhoto && form.newPhoto.split(",")[1];
+    return body;
+  }
+
   /* ---------- Menu & prices ---------- */
   // Pack size, unit, price and the show/hide tick: same fields for a new item
   // and an existing one. `key` keeps the label ids unique.
@@ -76,7 +187,8 @@
       '<option value="pcs"' + (p.unit === "pcs" ? " selected" : "") + ">pieces</option></select></div>" +
       '<div class="field"><label for="' + key + 'p">Price (₹)</label><input id="' + key + 'p" name="price" type="number" min="0" max="1000000" step="any" inputmode="decimal" value="' + (p.price == null ? "" : esc(Number(p.price))) + '" placeholder="e.g. 600" /></div>' +
       '<div class="field"><label class="check"><input name="active" type="checkbox"' + (p.active ? " checked" : "") + " /> Show on Order page</label></div>" +
-      '<div class="field ingredients-field"><label for="' + key + 'i">Ingredients <small>(shown in the item popup)</small></label><textarea id="' + key + 'i" name="ingredients" rows="2" maxlength="600" placeholder="e.g. Ragi flour, jaggery, butter, almonds">' + esc(p.ingredients || "") + "</textarea></div>";
+      '<div class="field ingredients-field"><label for="' + key + 'i">Ingredients <small>(shown in the item popup)</small></label><textarea id="' + key + 'i" name="ingredients" rows="2" maxlength="600" placeholder="e.g. Ragi flour, jaggery, butter, almonds">' + esc(p.ingredients || "") + "</textarea></div>" +
+      photoField(p.photo_url, key, !!p.photo_url);
   }
 
   function productRow(p) {
@@ -109,24 +221,24 @@
       '<div class="admin-edit product-fields">' + productFields({ unit: "g", active: true }, "new") +
       '<button type="submit" class="btn btn-dark btn-sm btn-inline">Add item</button></div>' +
       '<p class="form-error" role="alert"></p></form>' +
-      '<p class="form-note">The price, pack size and ingredients show on the website (items with no price say “Price on request”). Changes appear within a minute or two.</p>' +
+      '<p class="form-note">The price, pack size and ingredients show on the website (items with no price say “Price on request”). New items and photos show on the home page too. Changes appear within a minute or two.</p>' +
       '<div id="productList">' + cats.map(function (c) { return categorySection(c, byCat[c]); }).join("") + "</div>";
   }
 
   function productBody(form) {
-    return {
+    return withPhoto({
       type: "product",
       pack_size: form.pack_size.value,
       unit: form.unit.value,
       price: form.price.value,
       ingredients: form.ingredients.value,
       active: form.active.checked
-    };
+    }, form);
   }
 
   function saveProduct(form) {
     var errEl = form.querySelector(".form-error");
-    var btn = form.querySelector("button");
+    var btn = form.querySelector('[type="submit"]');
     var body = productBody(form);
     body.id = Number(form.getAttribute("data-id"));
     errEl.textContent = "";
@@ -135,7 +247,7 @@
       form.outerHTML = productRow(data.product);
       var savedForm = listEl.querySelector('.product-edit[data-id="' + data.product.id + '"]');
       if (savedForm && data.warning) savedForm.querySelector(".form-error").textContent = data.warning;
-      var saved = savedForm && savedForm.querySelector("button");
+      var saved = savedForm && savedForm.querySelector('[type="submit"]');
       if (!saved) return;
       saved.textContent = "Saved ✓";
       saved.focus({ preventScroll: true });
@@ -150,7 +262,7 @@
   // into other items but not saved yet are kept.
   function addProduct(form) {
     var errEl = form.querySelector(".form-error");
-    var btn = form.querySelector("button");
+    var btn = form.querySelector('[type="submit"]');
     var body = productBody(form);
     body.name = form.item_name.value;
     body.category = form.category.value;
@@ -167,6 +279,8 @@
         if (list) list.insertAdjacentHTML("beforeend", categorySection(p.category, [p]));
       }
       form.reset();
+      form.newPhoto = undefined;
+      showThumb(form, null);
       btn.disabled = false;
       if (data.warning) errEl.textContent = data.warning;
       var added = listEl.querySelector('.product-edit[data-id="' + p.id + '"]');
@@ -179,6 +293,103 @@
       btn.disabled = false;
     });
   }
+
+  /* ---------- Festival offers ---------- */
+  // Each offer is a card like the Christmas Hamper, shown on the home page
+  // and the Order page from its first day to its last day.
+  var OFFER_STATES = {
+    live: ["approved", "Showing now"], upcoming: ["pending", "Starts later"],
+    ended: ["hidden", "Ended"], off: ["hidden", "Switched off"]
+  };
+
+  function offerFields(o, key) {
+    function input(name, label, value, attrs) {
+      return '<div class="field"><label for="' + key + name + '">' + label + '</label><input id="' + key + name + '" name="' + name + '" value="' + esc(value == null ? "" : value) + '" ' + attrs + " /></div>";
+    }
+    return '<div class="field-pair">' +
+      input("offer_name", "Offer name", o.name, 'maxlength="80" required autocomplete="off" placeholder="e.g. Diwali Gift Box"') +
+      input("badge", "Label on the photo", o.badge, 'maxlength="30" autocomplete="off" placeholder="e.g. Diwali Special"') + "</div>" +
+      '<div class="field"><label for="' + key + 'd">What\'s in it</label><textarea id="' + key + 'd" name="description" rows="2" maxlength="300" placeholder="e.g. 4 ragi cookies, 2 brownies and 1 cupcake">' + esc(o.description || "") + "</textarea></div>" +
+      '<div class="field-pair">' +
+      input("price", "Price (₹)", o.price, 'type="number" min="0" max="1000000" step="any" inputmode="decimal" placeholder="e.g. 499"') +
+      input("note", "Small note under the price", o.note, 'maxlength="120" autocomplete="off" placeholder="e.g. Delivery charges extra"') + "</div>" +
+      '<div class="field-pair">' +
+      input("from", "First day", o.from, 'type="date" required') +
+      input("to", "Last day", o.to, 'type="date" required') + "</div>" +
+      photoField(o.photo_url, key, !!o.photo) +
+      '<div class="field"><label class="check"><input name="active" type="checkbox"' + (o.active ? " checked" : "") + " /> Show on website</label></div>";
+  }
+
+  function offerRow(o) {
+    var badge = OFFER_STATES[o.state] || OFFER_STATES.off;
+    return '<form class="order-card offer-form" data-id="' + esc(o.id) + '">' +
+      '<div class="order-head"><div><h3>' + esc(o.name) + "</h3><small>" + esc(MK.date(o.from) + " to " + MK.date(o.to)) + "</small></div>" +
+      '<span class="status status-' + badge[0] + '">' + badge[1] + "</span></div>" +
+      offerFields(o, "o" + o.id) +
+      '<div class="offer-actions"><button type="submit" class="btn btn-dark btn-sm btn-inline">Save</button>' +
+      (o.built_in ? "" : '<button type="button" class="remove-btn" data-offer-delete>Delete offer</button>') +
+      '</div><p class="form-error" role="alert"></p></form>';
+  }
+
+  function renderOffers(rows) {
+    return '<form class="order-card offer-form offer-add"><h2 class="menu-cat">Add a festival offer</h2>' +
+      offerFields({ note: "Delivery charges extra, paid by the customer", active: true }, "new") +
+      '<div class="offer-actions"><button type="submit" class="btn btn-dark btn-sm btn-inline">Add offer</button></div>' +
+      '<p class="form-error" role="alert"></p></form>' +
+      '<p class="form-note">An offer shows by itself on the home page and the Order page from its first day to its last day, in the same style as the Christmas Hamper. A tall photo (4:5) fits best. Changes appear within a minute or two.</p>' +
+      '<div id="offerList">' + rows.map(offerRow).join("") + "</div>";
+  }
+
+  function saveOffer(form) {
+    var id = form.getAttribute("data-id");
+    var errEl = form.querySelector(".form-error");
+    var btn = form.querySelector('[type="submit"]');
+    var body = withPhoto({
+      type: "offer",
+      name: form.offer_name.value,
+      badge: form.badge.value,
+      description: form.description.value,
+      price: form.price.value,
+      note: form.note.value,
+      from: form.from.value,
+      to: form.to.value,
+      active: form.active.checked
+    }, form);
+    if (id) body.id = id;
+    errEl.textContent = "";
+    btn.disabled = true;
+    MK.api("admin", { method: id ? "PATCH" : "POST", body: body }).then(function (data) {
+      if (id) form.outerHTML = offerRow(data.offer);
+      else {
+        document.getElementById("offerList").insertAdjacentHTML("afterbegin", offerRow(data.offer));
+        form.outerHTML = renderOffers([]).split("</form>")[0] + "</form>"; // an empty form again
+      }
+      var saved = listEl.querySelector('.offer-form[data-id="' + data.offer.id + '"]');
+      if (!saved) return;
+      var savedBtn = saved.querySelector('[type="submit"]');
+      if (!id) saved.scrollIntoView({ block: "center" });
+      savedBtn.textContent = "Saved ✓";
+      savedBtn.focus({ preventScroll: true });
+      setTimeout(function () { savedBtn.textContent = "Save"; }, 2500);
+    }).catch(function (err) {
+      errEl.textContent = err.message;
+      btn.disabled = false;
+    });
+  }
+
+  listEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-offer-delete]");
+    if (!btn) return;
+    var form = btn.form;
+    if (!window.confirm("Delete this offer and its photo? This can't be undone.")) return;
+    btn.disabled = true;
+    MK.api("admin", { method: "DELETE", body: { type: "offer", id: form.getAttribute("data-id") } })
+      .then(function () { form.remove(); })
+      .catch(function (err) {
+        form.querySelector(".form-error").textContent = err.message;
+        btn.disabled = false;
+      });
+  });
 
   function renderFilters() {
     filtersEl.hidden = FILTERS[state.tab].length < 2;
@@ -199,6 +410,10 @@
       var rows = data[state.tab] || [];
       if (state.tab === "products") {
         listEl.innerHTML = renderProducts(rows);
+        return;
+      }
+      if (state.tab === "offers") {
+        listEl.innerHTML = renderOffers(rows);
         return;
       }
       listEl.innerHTML = rows.length
@@ -238,6 +453,11 @@
   });
 
   listEl.addEventListener("submit", function (e) {
+    if (e.target.matches(".offer-form")) {
+      e.preventDefault();
+      saveOffer(e.target);
+      return;
+    }
     if (e.target.matches(".product-edit, .product-add")) {
       e.preventDefault();
       if (e.target.matches(".product-add")) addProduct(e.target);
@@ -327,7 +547,7 @@
     unseen += fresh.length;
     var first = fresh[0];
     alertText.textContent = fresh.length === 1
-      ? "New order #" + first.id + " from " + first.customer_name + "."
+      ? "New order #" + first.id + " from " + first.customer_name + ": " + itemsText(first.items)
       : fresh.length + " new orders, latest #" + first.id + " from " + first.customer_name + ".";
     alertEl.hidden = false;
     document.title = "(" + unseen + ") New order · " + PAGE_TITLE;
