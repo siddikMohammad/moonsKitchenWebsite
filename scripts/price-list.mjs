@@ -21,6 +21,14 @@ const SPECIALS = [
     from: "12-20", to: "01-02", title: "Christmas Special" },
 ];
 
+// Items the owner asked for that are not on the admin page yet. Once an item
+// with the same name is on the admin page (shown or hidden), that one is used.
+const EXTRAS = [
+  { name: "Red Velvet Brownie Bites with Chocolate Ganache", category: "Brownies", price: 500 },
+  { name: "Regular Brownie Bites with Chocolate Ganache", category: "Brownies", price: 350 },
+  { name: "Mini Chocolate Chip Cookies with Dip", category: "Cookies", price: 250 },
+];
+
 const BROWSERS = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
@@ -54,7 +62,11 @@ function whatsappNumber() {
 
 const res = await fetch(SITE + "/.netlify/functions/menu");
 if (!res.ok) throw new Error("Could not load the menu: " + res.status);
-const { items } = await res.json();
+const { items, hidden = [] } = await res.json();
+
+const key = (name) => name.trim().toLowerCase();
+const onAdminPage = new Set([...items.map((p) => p.name), ...hidden].map(key));
+items.push(...EXTRAS.filter((p) => !onAdminPage.has(key(p.name))));
 
 const groups = [];
 for (const p of items) {

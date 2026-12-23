@@ -45,6 +45,9 @@ function safe(handler) {
     try {
       return await handler(event);
     } catch (err) {
+      if (err instanceof DbError && err.unreachable) {
+        return json(err.status, { error: "Our database isn't answering right now. Please try again in a minute." });
+      }
       if (err instanceof DbError) return json(err.status, { error: "Something went wrong saving your data. Please try again." });
       console.error("api: unexpected error:", err);
       return json(500, { error: "Something went wrong. Please try again." });

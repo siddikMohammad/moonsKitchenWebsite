@@ -74,10 +74,29 @@ function validateOrder(body) {
   };
 }
 
+// The same order saved moments ago, if any (see db.insertOnce).
+async function findSaved(row, since) {
+  const recent = await db.select("orders", {
+    where: { customer_email: row.customer_email, created_at: ["gte", since] },
+    order: "created_at.desc",
+    limit: 5,
+    tries: 2,
+    timeout: 4000,
+  });
+  const lines = (items) => JSON.stringify(items.map((l) => [l.item, l.qty]));
+  return recent.find((o) => o.phone === row.phone && o.fulfilment === row.fulfilment && lines(o.items) === lines(row.items)) || null;
+}
+
 function itemsHtml(items) {
   return items
     .map((l) => `<li>${mail.escapeHtml(l.item)} &times; ${l.qty}</li>`)
     .join("");
+}
+
+// Short item list for the email subject
+function itemsText(items) {
+  const text = items.map((l) => `${l.item} × ${l.qty}`).join(", ").replace(/\s+/g, " ");
+  return text.length > 120 ? text.slice(0, 119) + "…" : text;
 }
 
 async function listMine(user) {
@@ -117,15 +136,17 @@ const handler = api.safe(async (event) => {
     return json(429, { error: "You've placed a lot of orders today. Please message us on WhatsApp instead." });
   }
 
-  const saved = await db.insert("orders", Object.assign({ customer_email: user.email }, order));
+  const row = Object.assign({ customer_email: user.email }, order);
+  const since = new Date(Date.now() - 5000).toISOString(); // clocks may differ a little
+  const saved = await db.insertOnce("orders", row, () => findSaved(row, since));
 
   const e = mail.escapeHtml;
   await mail.sendMail({
     to: api.adminEmails(),
-    subject: `New order #${saved.id} from ${order.customer_name}`,
+    subject: `New order #${saved.id} from ${order.customer_name}: ${itemsText(order.items)}`,
     html:
       `<h2>New order #${saved.id}</h2>` +
-      `<ul>${itemsHtml(order.items)}</ul>` +
+      `<h3>Items ordered</h3><ul>${itemsHtml(order.items)}</ul>` +
       `<p><strong>${e(order.customer_name)}</strong> &middot; ${e(order.phone)} &middot; ${e(user.email)}</p>` +
       `<p>${order.fulfilment === "delivery" ? "Delivery to: " + e(order.address) : "Pickup"}` +
       `${order.preferred_date ? " &middot; for " + e(order.preferred_date) : ""}</p>` +
